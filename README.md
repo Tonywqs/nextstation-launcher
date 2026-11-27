@@ -41,8 +41,7 @@ this is a public client application.
 
 GNU General Public License v3.0 only (GPL-3.0-only). See [LICENSE](LICENSE).
 
-Third-party components and references are listed in
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+Third-party notices will be published with the first release.
 
 ## Disclaimer
 
