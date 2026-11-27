@@ -11,7 +11,16 @@ param(
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
-$paths = @("launcher", "crates", "tools", "assets", ".gitignore", "THIRD-PARTY-NOTICES.md")
+$paths = @(
+    "launcher",
+    "crates",
+    "tools",
+    "assets",
+    ".gitignore",
+    "README.md",
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.md"
+)
 
 $dirty = git -C $root status --porcelain -- $paths
 if ($dirty) {

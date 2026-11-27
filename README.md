@@ -30,6 +30,20 @@ Microsoft sign-in and game launch are being integrated.
 Distributed as a single portable executable. No client secret is used;
 this is a public client application.
 
+## Planned integrations
+
+- Server management for Minecraft: Java Edition.
+- EasyTier-based peer-to-peer multiplayer: the official CLI is downloaded at
+  runtime and runs as a separate process.
+- SakuraFrp tunneling through its public API, with a launcher-owned UI.
+
+## License
+
+GNU General Public License v3.0 only (GPL-3.0-only). See [LICENSE](LICENSE).
+
+Third-party components and references are listed in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
 ## Disclaimer
 
 Not affiliated with Mojang Studios or Microsoft.
