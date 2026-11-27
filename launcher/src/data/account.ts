@@ -50,3 +50,36 @@ export async function selectAccount(id: string): Promise<AccountStore> {
 export async function setAccountSkin(id: string, dataUrl: string): Promise<AccountStore> {
   return invoke("account_set_skin", { id, dataUrl })
 }
+
+/** 设备码登录第一步：后端申请代码，用户在浏览器里输入。 */
+export type DeviceCodeInfo = {
+  userCode: string
+  verificationUri: string
+  expiresIn: number
+  interval: number
+  message: string
+}
+
+/**
+ * 设备码轮询结果。`state` 只表达流程，`code` 是给界面映射文案的错误码：
+ * expired / declined / xboxNoAccount / xboxChild / xboxRegion / xboxBanned /
+ * appNotApproved / noProfile / xbl / xsts / mcLogin / profile / device。
+ */
+export type MsPollResult = {
+  state: "pending" | "slow_down" | "done" | "error"
+  account: Account | null
+  code: string | null
+  detail: string | null
+}
+
+export async function msDeviceStart(): Promise<DeviceCodeInfo> {
+  return invoke("ms_device_start")
+}
+
+export async function msDevicePoll(): Promise<MsPollResult> {
+  return invoke("ms_device_poll")
+}
+
+export async function msDeviceCancel(): Promise<void> {
+  return invoke("ms_device_cancel")
+}

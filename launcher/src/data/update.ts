@@ -1,7 +1,7 @@
 export type UpdateChannel = "stable" | "beta"
 export type UpdateCheckMode = "toast" | "silent" | "manual"
 
-export const currentVersion = "v0.1.103"
+export const currentVersion = "v0.1.104"
 
 /** 待确认的新版本（真实实现里来自 GitHub Releases API）。 */
 export const availableUpdate = {

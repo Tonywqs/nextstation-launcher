@@ -1,16 +1,35 @@
 import { useEffect, useMemo, useRef, useState } from "react"
+import { invoke } from "@tauri-apps/api/core"
 import { Button, Card, Dialog, Input, PageChrome, PageHeader, Tag } from "../ui"
 import { IconChevron, IconFile, IconMicrosoft, IconPlus, IconSignOut, IconUser } from "../components/Icons"
 import { SkinAvatar } from "../components/SkinAvatar"
 import { resolveSkin } from "../data/skin"
-import type { Account, AccountKind } from "../data/account"
+import type { Account, AccountKind, DeviceCodeInfo } from "../data/account"
 import { t } from "../i18n"
+
+/** 设备码流程的机器错误码 → 文案键。后端只给码，文案全在前端。 */
+const DEVICE_ERROR_KEYS: Record<string, string> = {
+  expired: "accounts.msErrExpired",
+  declined: "accounts.msErrDeclined",
+  xboxNoAccount: "accounts.msErrNoXbox",
+  xboxChild: "accounts.msErrChild",
+  xboxRegion: "accounts.msErrRegion",
+  xboxBanned: "accounts.msErrBanned",
+  appNotApproved: "accounts.msErrNotApproved",
+  noProfile: "accounts.msErrNoProfile",
+  noClientId: "accounts.msErrNoClient",
+  network: "accounts.msErrNetwork",
+  start: "accounts.msErrNetwork",
+}
 
 export function AccountsPage({
   accounts,
   currentId,
   signingIn,
+  device,
+  deviceError,
   onSignIn,
+  onCancelSignIn,
   onAddOffline,
   onSignOut,
   onSwitch,
@@ -19,7 +38,11 @@ export function AccountsPage({
   accounts: Account[]
   currentId: string | null
   signingIn: boolean
+  device: DeviceCodeInfo | null
+  /** null = 没出错；否则是后端给的错误码，映射不到就落到通用文案。 */
+  deviceError: string | null
   onSignIn: (kind: AccountKind) => void
+  onCancelSignIn: () => void
   onAddOffline: (name: string) => Promise<void>
   onSignOut: (id: string) => void
   onSwitch: (id: string) => void
@@ -32,6 +55,11 @@ export function AccountsPage({
   const [offlineError, setOfflineError] = useState<string | null>(null)
   const [offlineBusy, setOfflineBusy] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+
+  const openLink = (url: string) => {
+    if (!("__TAURI_INTERNALS__" in window)) return
+    void invoke("open_external", { url }).catch(() => {})
+  }
 
   const openOffline = () => {
     setOfflineName("")
@@ -294,6 +322,41 @@ export function AccountsPage({
           />
           {offlineError ? <p className="mt-2 text-[11.5px] text-bad">{offlineError}</p> : null}
         </div>
+      </Dialog>
+
+      <Dialog
+        open={device !== null || deviceError !== null}
+        title={deviceError ? t("accounts.msFailedTitle") : t("accounts.msTitle")}
+        desc={
+          deviceError
+            ? t(DEVICE_ERROR_KEYS[deviceError] ?? "accounts.msErrGeneric")
+            : t("accounts.msDesc")
+        }
+        confirmLabel={
+          deviceError ? t("accounts.msRetry") : t("accounts.msOpenBrowser")
+        }
+        cancelLabel={deviceError ? t("common.close") : t("common.cancel")}
+        onCancel={onCancelSignIn}
+        onConfirm={() => {
+          if (deviceError) {
+            onSignIn("microsoft")
+          } else if (device) {
+            openLink(device.verificationUri)
+          }
+        }}
+      >
+        {device ? (
+          <div className="mt-1 flex flex-col items-center gap-3">
+            <div className="select-all rounded-lg border border-line bg-bg-elev2 px-5 py-3 text-[26px] font-semibold tracking-[0.18em] text-ink">
+              {device.userCode}
+            </div>
+            <p className="text-[12px] text-ink-dim">{t("accounts.msCodeHint")}</p>
+            <p className="select-all break-all text-[11.5px] text-ink-dim">
+              {device.verificationUri}
+            </p>
+            <p className="text-[11.5px] text-ink-faint">{t("accounts.msWaiting")}</p>
+          </div>
+        ) : null}
       </Dialog>
     </>
   )

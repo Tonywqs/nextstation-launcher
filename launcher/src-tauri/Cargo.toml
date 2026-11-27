@@ -1,6 +1,6 @@
 [package]
 name = "nextstation_launcher"
-version = "0.1.103"
+version = "0.1.104"
 description = "NextStation Launcher"
 authors = ["Tony"]
 edition = "2021"

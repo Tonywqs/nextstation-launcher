@@ -18,8 +18,7 @@ $paths = @(
     "assets",
     ".gitignore",
     "README.md",
-    "LICENSE",
-    "THIRD-PARTY-NOTICES.md"
+    "LICENSE"
 )
 
 $dirty = git -C $root status --porcelain -- $paths

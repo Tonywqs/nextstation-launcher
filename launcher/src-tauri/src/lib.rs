@@ -13,6 +13,7 @@ fn enable_dpi_awareness() {
 }
 
 mod accounts;
+mod auth;
 mod config;
 mod download;
 mod game;
@@ -43,6 +44,8 @@ struct AppState {
     config: std::sync::Mutex<config::AppConfig>,
     root: PathBuf,
     last_exit_abnormal: std::sync::Mutex<bool>,
+    /// 当前挂起的微软设备码流程；同一时刻只允许一个。
+    auth: std::sync::Mutex<Option<auth::PendingDevice>>,
 }
 
 static SAVE_GEN: AtomicU64 = AtomicU64::new(0);
@@ -989,6 +992,8 @@ fn account_remove(
     id: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<accounts::AccountStore, String> {
+    // 微软账号退出时连令牌一起删，避免留下能刷新出新会话的孤儿 refresh token。
+    auth::forget_token(&state.root, &id);
     accounts::remove(&state.root, &id)
 }
 
@@ -1007,6 +1012,65 @@ fn account_set_skin(
     state: tauri::State<'_, AppState>,
 ) -> Result<accounts::AccountStore, String> {
     accounts::set_skin(&state.root, &id, &data_url)
+}
+
+/// 申请微软设备码：返回用户要输入的代码与链接，后端记住待轮询的 device_code。
+#[tauri::command]
+fn ms_device_start(state: tauri::State<'_, AppState>) -> Result<auth::DeviceCodeInfo, String> {
+    let (info, pending) = auth::device_start(&state.root)?;
+    {
+        let mut slot = state.auth.lock().map_err(|_| "authBusy".to_string())?;
+        *slot = Some(pending);
+    }
+    log::info("账号", "已申请微软设备码，等待浏览器授权", None);
+    Ok(info)
+}
+
+/// 轮询一次设备码结果。前端按 `interval` 自行节拍调用，后端不阻塞。
+#[tauri::command]
+fn ms_device_poll(state: tauri::State<'_, AppState>) -> Result<auth::PollResult, String> {
+    let pending = {
+        let slot = state.auth.lock().map_err(|_| "authBusy".to_string())?;
+        slot.clone().ok_or_else(|| "noPending".to_string())?
+    };
+    let result = auth::device_poll(&state.root, &pending)?;
+    if result.state == "done" || result.state == "error" {
+        if let Ok(mut slot) = state.auth.lock() {
+            *slot = None;
+        }
+    }
+    match result.state.as_str() {
+        "done" => log::info(
+            "账号",
+            &format!(
+                "微软登录成功：{}",
+                result
+                    .account
+                    .as_ref()
+                    .map(|account| account.name.as_str())
+                    .unwrap_or("?")
+            ),
+            None,
+        ),
+        "error" => log::warn(
+            "账号",
+            &format!(
+                "微软登录失败：{}",
+                result.code.as_deref().unwrap_or("unknown")
+            ),
+            None,
+        ),
+        _ => {}
+    }
+    Ok(result)
+}
+
+/// 用户关掉登录框时清掉待轮询状态，避免后台继续拿着过期 device_code。
+#[tauri::command]
+fn ms_device_cancel(state: tauri::State<'_, AppState>) -> Result<(), String> {
+    let mut slot = state.auth.lock().map_err(|_| "authBusy".to_string())?;
+    *slot = None;
+    Ok(())
 }
 
 #[tauri::command]
@@ -1337,6 +1401,7 @@ pub fn run() {
                 config: std::sync::Mutex::new(cfg),
                 root: root.clone(),
                 last_exit_abnormal: std::sync::Mutex::new(last_exit_abnormal),
+                auth: std::sync::Mutex::new(None),
             });
 
             let win = app
@@ -1412,6 +1477,9 @@ pub fn run() {
             account_remove,
             account_select,
             account_set_skin,
+            ms_device_start,
+            ms_device_poll,
+            ms_device_cancel,
             set_theme_transparency,
             set_panel_transparency,
             set_theme_palette,

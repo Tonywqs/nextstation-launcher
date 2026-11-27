@@ -68,6 +68,11 @@ jvmPreset = "g1gc"
 # 自定义 JVM 参数（jvmPreset = "custom" 时生效）
 jvmArgs = ""
 
+# 账号与登录。
+[auth]
+# Microsoft OAuth Client ID 覆盖；留空使用内置值
+microsoftClientId = ""
+
 # 下载与网络。
 [download]
 # 并发下载数，1–16
@@ -380,10 +385,18 @@ impl Default for LogSettings {
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 #[serde(rename_all = "camelCase", default)]
+pub struct AuthSettings {
+    /// 覆盖内置 Microsoft Client ID；留空用内置值。
+    pub microsoft_client_id: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct AppConfig {
     pub theme: ThemeSettings,
     pub launch: LaunchSettings,
     pub java: JavaSettings,
+    pub auth: AuthSettings,
     pub download: DownloadSettings,
     pub sources: SourceSettings,
     pub update: UpdateSettings,

@@ -24,11 +24,14 @@ import {
   addOfflineAccount,
   emptyAccounts,
   loadAccounts,
+  msDeviceCancel,
+  msDevicePoll,
+  msDeviceStart,
   removeAccount,
   selectAccount,
   setAccountSkin,
 } from "./data/account"
-import type { Account, AccountKind, AccountStore } from "./data/account"
+import type { Account, AccountKind, AccountStore, DeviceCodeInfo } from "./data/account"
 import type { UpdateChannel, UpdateCheckMode } from "./data/update"
 import { IMPORT_STEPS, newTaskId, upsertTask } from "./tasks"
 
@@ -65,7 +68,10 @@ export default function App() {
 
   const [accounts, setAccounts] = useState<Account[]>(emptyAccounts.accounts)
   const [accountId, setAccountId] = useState<string | null>(emptyAccounts.selected)
-  const [signingIn] = useState(false)
+  const [signingIn, setSigningIn] = useState(false)
+  const [device, setDevice] = useState<DeviceCodeInfo | null>(null)
+  /** 设备码流程的错误码（i18n 键后缀），null 表示没有错误。 */
+  const [deviceError, setDeviceError] = useState<string | null>(null)
   const currentAccount = accounts.find((a) => a.id === accountId) ?? null
 
   const [toasts, setToasts] = useState<ToastItem[]>([])
@@ -138,8 +144,88 @@ export default function App() {
     setAccountId(store.selected ?? store.accounts[0]?.id ?? null)
   }
 
-  const signIn = (kind: AccountKind) => {
-    if (kind === "microsoft") pushToast(t("accounts.msNotReady"), "warning")
+  // —— 微软设备码登录：申请 → 按 interval 轮询 → 成功后刷新账号列表 ——
+  // gen 用来作废旧流程：用户重复点击或关掉对话框时，之前挂起的 setTimeout 一律失效。
+  const msGen = useRef(0)
+  const msTimer = useRef<number | null>(null)
+
+  const stopMsTimer = () => {
+    if (msTimer.current !== null) {
+      window.clearTimeout(msTimer.current)
+      msTimer.current = null
+    }
+  }
+
+  const pollDevice = (interval: number) => {
+    const gen = msGen.current
+    stopMsTimer()
+    msTimer.current = window.setTimeout(() => {
+      void (async () => {
+        if (msGen.current !== gen) return
+        try {
+          const result = await msDevicePoll()
+          if (msGen.current !== gen) return
+          if (result.state === "pending") {
+            pollDevice(interval)
+            return
+          }
+          if (result.state === "slow_down") {
+            pollDevice(interval + 5)
+            return
+          }
+          if (result.state === "done") {
+            const store = await loadAccounts()
+            if (msGen.current !== gen) return
+            applyAccounts(store)
+            stopMsTimer()
+            setSigningIn(false)
+            setDevice(null)
+            setDeviceError(null)
+            pushToast(t("toasts.loggedIn", { name: result.account?.name ?? "" }), "good")
+            return
+          }
+          finishDevice(result.code ?? "device")
+        } catch {
+          if (msGen.current !== gen) return
+          finishDevice("network")
+        }
+      })()
+    }, Math.max(2, interval) * 1000)
+  }
+
+  const finishDevice = (code: string | null) => {
+    stopMsTimer()
+    setSigningIn(false)
+    setDevice(null)
+    setDeviceError(code)
+  }
+
+  const signIn = async (kind: AccountKind) => {
+    if (kind !== "microsoft") return
+    msGen.current += 1
+    const gen = msGen.current
+    stopMsTimer()
+    setDeviceError(null)
+    setDevice(null)
+    setSigningIn(true)
+    try {
+      const info = await msDeviceStart()
+      if (msGen.current !== gen) return
+      setDevice(info)
+      pollDevice(info.interval)
+    } catch (error) {
+      if (msGen.current !== gen) return
+      finishDevice(String(error) === "noClientId" ? "noClientId" : "start")
+    }
+  }
+
+  const cancelSignIn = () => {
+    msGen.current += 1
+    stopMsTimer()
+    setSigningIn(false)
+    setDevice(null)
+    setDeviceError(null)
+    void msDeviceCancel().catch(() => {})
   }
 
   const addOffline = async (name: string) => {
@@ -412,7 +498,10 @@ export default function App() {
                 accounts={accounts}
                 currentId={accountId}
                 signingIn={signingIn}
+                device={device}
+                deviceError={deviceError}
                 onSignIn={signIn}
+                onCancelSignIn={cancelSignIn}
                 onAddOffline={addOffline}
                 onSignOut={signOut}
                 onSwitch={switchAccount}

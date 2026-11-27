@@ -221,6 +221,46 @@ pub fn set_skin(root: &Path, id: &str, data_url: &str) -> Result<AccountStore, S
     Ok(store)
 }
 
+/// 微软登录成功后写入/更新账号；同一 UUID 只保留一条。
+pub fn upsert_microsoft(
+    root: &Path,
+    name: &str,
+    uuid: &str,
+    skin: Value,
+    cape: Option<Value>,
+) -> Result<AccountStore, String> {
+    let mut store = load(root);
+    let id = format!("acc-ms-{uuid}");
+    if let Some(existing) = store
+        .accounts
+        .iter_mut()
+        .find(|account| account.kind == "microsoft" && account.uuid == uuid)
+    {
+        existing.name = name.to_string();
+        existing.status = "ok".to_string();
+        existing.last_checked_at = now_ms();
+        existing.skin = skin;
+        existing.cape = cape;
+        store.selected = Some(existing.id.clone());
+    } else {
+        store.accounts.push(Account {
+            id: id.clone(),
+            name: name.to_string(),
+            kind: "microsoft".to_string(),
+            status: "ok".to_string(),
+            uuid: uuid.to_string(),
+            email: String::new(),
+            color: color_for(name),
+            last_checked_at: now_ms(),
+            skin,
+            cape,
+        });
+        store.selected = Some(id);
+    }
+    save(root, &store)?;
+    Ok(store)
+}
+
 // ---- MD5（RFC 1321），只服务离线 UUID，不引入新依赖 ----
 
 fn md5(input: &[u8]) -> [u8; 16] {
