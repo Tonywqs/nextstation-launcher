@@ -1,0 +1,36 @@
+# 依赖与构建产物
+/launcher/node_modules/
+/launcher/dist/
+/launcher/dist-ssr/
+/launcher/src-tauri/target/
+/target/
+/crates/*/target/
+/prototypes/*/target/
+/design/**/node_modules/
+
+# 交付目录：只有 EXE 和运行期数据，不入库
+# 目录由 tools/build-release.ps1 创建，克隆后为空是正常的
+/Release/
+
+# 运行期目录（EXE 同级生成）
+/data/
+/.minecraft/
+
+# 本地归档：体积大，可从原始 zip 恢复，不进 git
+/archive/
+
+# 编辑器与系统垃圾
+.vscode/
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.local
+*.log
+*.tmpdir/
+*.min.jpg
+
+# npm / cargo 本地缓存
+/.npm-cache/
+# 独立 crate 的锁文件由各自 cargo test 生成；应用侧只认 launcher/src-tauri/Cargo.lock
+/crates/*/Cargo.lock

@@ -1,0 +1,289 @@
+@import "tailwindcss";
+
+/* ── 设计令牌：颜色 / 圆角 / 动效 ───────────────────────────────
+   圆角只有一套刻度，所有矩形都从这里取值，禁止 rounded-full。
+   xs 4 · sm 6 · md 8 · lg 10 · xl 14 · 2xl 18 · 3xl 24          */
+@theme {
+  --color-bg: #081e36e0;
+  /* 启动蒙版与最终底材共用同一个值：主题底色 + 窗口透明度对应的 alpha。
+     默认对应浅色主题、窗口透明度 10（alpha 0.4）。 */
+  --glass-tint: rgba(250, 237, 209, 0.4);
+  /* 浮层专用实色底：下拉、菜单、提示必须是实色，否则会透出后面的文字。 */
+  --color-surface-solid: #143a5e;
+  /* 面板底色带 alpha：亚克力底材才能透上来。纯色回退时叠在 --color-bg 上，
+     视觉与原来的实心色几乎一致。 */
+  --color-bg-elev: #0c2a48e6;
+  --color-bg-elev2: #103254e6;
+  --color-bg-elev3: #143a5ef2;
+  --color-line: #214769;
+  --color-line-soft: #1d405f;
+  --color-line-strong: #27527a;
+  --color-ink: #e8eef6;
+  --color-ink-dim: #b3c2d4;
+  --color-ink-faint: #7e93ac;
+  --color-primary: #1387c0;
+  --color-primary-dim: #0f6a99;
+  --color-on-primary: #ffffff;
+  --color-secondary: #4fb3e8;
+  --color-gold: #c98a2e;
+  --color-warning: #c98a2e;
+  --color-info: #4fb3e8;
+  --color-good: #30a46c;
+  --color-bad: #e5484d;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-2xl: 18px;
+  --radius-3xl: 24px;
+
+  --ease-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI",
+    "Microsoft YaHei", sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei UI",
+    sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "Cascadia Code", monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  /* 壳层：Mica 生效时页面必须完全透明，否则材质被不透明底色盖住 */
+  html[data-backdrop="mica"],
+  html[data-backdrop="mica"] #root {
+    background: transparent;
+  }
+  /* 窗口透明度低端：在模糊层上叠当前主题底色的半透明实色 */
+  html[data-backdrop="mica"] body {
+    background: var(--glass-tint, transparent);
+  }
+  /* 浏览器预览 / 材质不可用时的纯色兜底 */
+  /* 启动阶段只让 body 涂一层底色。html 也涂会叠成两层（40% → 64%），
+     看起来就是一块实色，和最终界面接不上。 */
+  html[data-backdrop="solid"],
+  html[data-backdrop="boot"] {
+    background: transparent;
+  }
+  html[data-backdrop="solid"] body,
+  html[data-backdrop="boot"] body {
+    background: var(--glass-tint);
+  }
+  #root {
+    opacity: 1;
+    transition: opacity 160ms var(--ease-ui);
+  }
+  html[data-booting] #root {
+    opacity: 0;
+  }
+  :root {
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+  input,
+  textarea,
+  [contenteditable],
+  .selectable {
+    user-select: text;
+  }
+  button,
+  [role="button"],
+  a.internal {
+    cursor: default;
+  }
+  body {
+    margin: 0;
+    background: var(--color-bg);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--color-primary) 32%, transparent);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+  /* 只用 ::-webkit-scrollbar 画滚动条（尺寸与颜色都在下面）；
+     不要同时设 scrollbar-width / scrollbar-color —— 那两个一旦生效，
+     Chromium 会切到系统滚动条渲染，自定义样式全部失效，
+     表现就是「滚动条看不见 / 抓不住」。 */
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: var(--color-line);
+    border-radius: var(--radius-xs);
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: var(--color-line-strong);
+    background-clip: content-box;
+  }
+
+  /* 浮层里的滚动区（下拉面板、菜单）：滚得到、抓得住、看得见。
+     全局的 scrollbar-width: thin 会盖掉下面的 ::-webkit-scrollbar 尺寸，
+     所以这里显式收回 auto，让自定义条生效。 */
+  /* 浮层里要自己画滚动条时用这个：原生条彻底隐藏，拇指由组件绘制。
+     Windows 的 Chromium 属于覆盖式滚动条，滚动结束就淡出，
+     既看不见也抓不住 —— 长列表里必须换成常驻的自绘条。 */
+  .ml-scroll-none {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .ml-scroll-none::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+  }
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer utilities {
+  .drag-region {
+    -webkit-app-region: drag;
+  }
+  .no-drag {
+    -webkit-app-region: no-drag;
+  }
+}
+
+@keyframes ml-fade {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ml-pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 流光：一条窄亮带匀速扫过容器，给需要强调的小胶囊用。 */
+@keyframes ml-glow {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 1;
+  }
+  66% {
+    transform: translateX(430%) skewX(-18deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(430%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.ml-glow {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.ml-glow::after {
+  content: "";
+  position: absolute;
+  top: -30%;
+  bottom: -30%;
+  left: 0;
+  width: 26%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.3), transparent);
+  animation: ml-glow 3.4s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ml-glow::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* 彩虹循环：只动 color，边框与底色都用 currentColor 派生，三者天然同步。 */
+@keyframes ml-rgb-cycle {
+  0% { color: #ff5c5c; }
+  14% { color: #ffa54d; }
+  28% { color: #ffe95c; }
+  42% { color: #7ee08a; }
+  56% { color: #5cd6ff; }
+  70% { color: #6f8dff; }
+  85% { color: #c47bff; }
+  100% { color: #ff5c5c; }
+}
+
+.ml-rgb {
+  animation: ml-rgb-cycle 6s linear infinite;
+  border-color: color-mix(in srgb, currentColor 55%, transparent);
+  background-color: color-mix(in srgb, currentColor 11%, transparent);
+}
+
+/* 提示气泡：从左向右滑入，退出时向右向左滑出。 */
+@keyframes ml-toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes ml-toast-out {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ml-toast {
+    animation: none !important;
+  }
+}
+
+/* 气泡只在 hover 与键盘焦点（:focus-visible）时出现。
+   不能用 :focus-within：鼠标点过按钮后焦点还在，气泡会一直挂在屏幕上。 */
+[data-tip]:has(:focus-visible) [role="tooltip"] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ml-rgb {
+    animation: none;
+  }
+}

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<rect width="1024" height="1024" rx="226" fill="#FAEDD1"/>
+<path d="M512 154 L822 333 L822 691 L512 870 L202 691 L202 333 Z" fill="none" stroke="#081E36" stroke-width="51" stroke-linejoin="round"/>
+<text x="512" y="512" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI" font-weight="700" font-size="348" fill="#081E36">N</text>
+</svg>

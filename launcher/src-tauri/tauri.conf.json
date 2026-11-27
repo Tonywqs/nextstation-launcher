@@ -1,0 +1,56 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "NextStation Launcher",
+  "mainBinaryName": "NextStation Launcher",
+  "version": "0.1.103",
+  "identifier": "com.nextstation-launcher",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://127.0.0.1:5186",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "appDirectoriesOverride": {
+      "config": "data",
+      "data": "data/runtime",
+      "localData": "data/runtime/webview",
+      "cache": "data/runtime/cache",
+      "log": "data/logs"
+    },
+    "windows": [
+      {
+        "label": "main",
+        "title": "NextStation Launcher",
+        "width": 1180,
+        "height": 760,
+        "minWidth": 980,
+        "minHeight": 640,
+        "center": true,
+        "resizable": true,
+        "maximizable": false,
+        "decorations": false,
+        "transparent": true,
+        "visible": false,
+        "shadow": true,
+        "theme": "Dark"
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "publisher": "NextStation Launcher",
+    "targets": [],
+    "icon": [
+      "icons/64x64.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico",
+      "icons/icon.icns",
+      "icons/icon.png"
+    ]
+  }
+}

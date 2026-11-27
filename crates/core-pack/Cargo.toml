@@ -1,0 +1,13 @@
+[package]
+name = "core-pack"
+version = "0.1.51"
+edition = "2021"
+rust-version = "1.77"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# 只开 deflate：不引 bzip2 / zstd / lzma。`deflate` 同时激活 flate2，
+# 只写 `deflate-flate2` 不激活依赖，会编译失败（已踩过）。
+zip = { version = "2.4", default-features = false, features = ["deflate"] }
+
